@@ -1,0 +1,26 @@
+# Secrets and credentials
+.env
+.env.*
+.streamlit/secrets.toml
+secrets.toml
+
+# Python temporary files
+__pycache__/
+*.py[cod]
+*.log
+
+# Jupyter temporary files
+.ipynb_checkpoints/
+
+# Local environments
+venv/
+.venv/
+env/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Model files that must not be uploaded
+*.gguf
+*.safetensors

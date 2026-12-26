@@ -1,0 +1,68 @@
+{
+    "model": "LLaMA 3",
+    "evaluation_dataset": "ANGST Test Gold",
+    "number_of_posts": 2872,
+    "labels": {
+        "depression_label": {
+            "precision": 0.559177888022679,
+            "recall": 0.999366687777074,
+            "f1": 0.7171097477845945,
+            "support": 1579,
+            "average_precision": null
+        },
+        "anxiety_label": {
+            "precision": 0.25742942050520057,
+            "recall": 0.9885877318116976,
+            "f1": 0.40848806366047746,
+            "support": 701,
+            "average_precision": null
+        }
+    },
+    "overall": {
+        "macro_f1": 0.562798905722536,
+        "micro_f1": 0.5827559661277906,
+        "subset_accuracy": 0.2520891364902507
+    },
+    "confusion_matrices": {
+        "depression_label": {
+            "matrix": [
+                [
+                    49,
+                    1244
+                ],
+                [
+                    1,
+                    1578
+                ]
+            ],
+            "rows": [
+                "actual_0",
+                "actual_1"
+            ],
+            "columns": [
+                "predicted_0",
+                "predicted_1"
+            ]
+        },
+        "anxiety_label": {
+            "matrix": [
+                [
+                    172,
+                    1999
+                ],
+                [
+                    8,
+                    693
+                ]
+            ],
+            "rows": [
+                "actual_0",
+                "actual_1"
+            ],
+            "columns": [
+                "predicted_0",
+                "predicted_1"
+            ]
+        }
+    }
+}

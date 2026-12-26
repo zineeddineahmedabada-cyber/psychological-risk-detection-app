@@ -1,0 +1,7 @@
+Model,Label,False Positives,False Negatives,Total Errors
+TF-IDF,depression_label,978,33,1011
+TF-IDF,anxiety_label,529,184,713
+DistilBERT,depression_label,833,74,907
+DistilBERT,anxiety_label,427,284,711
+LLaMA 3,depression_label,1244,1,1245
+LLaMA 3,anxiety_label,1999,8,2007

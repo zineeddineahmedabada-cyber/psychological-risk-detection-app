@@ -1,0 +1,69 @@
+{
+    "sample_size": 34,
+    "models": {
+        "DistilBERT": 12,
+        "TF-IDF": 12,
+        "LLaMA 3": 10
+    },
+    "error_types": {
+        "False Positive": 18,
+        "False Negative": 16
+    },
+    "primary_error_categories": {
+        "Dominant emotional theme": 11,
+        "Contextual ambiguity": 10,
+        "Annotation boundary ambiguity": 7,
+        "Lexical association": 3,
+        "Indirect expression": 2,
+        "Other": 1
+    },
+    "secondary_error_categories": {
+        "Contextual ambiguity": 12,
+        "Lexical association": 7,
+        "Dominant emotional theme": 6,
+        "Broad zero-shot interpretation": 5,
+        "Indirect expression": 2,
+        "Annotation boundary ambiguity": 2
+    },
+    "annotation_ambiguity": {
+        "Yes": 22,
+        "Unclear": 10,
+        "No": 2
+    },
+    "analysis_confidence": {
+        "Medium": 17,
+        "High": 17
+    },
+    "limitations": [
+        "The qualitative sample contains only 34 representative errors.",
+        "The categories reflect manual analyst coding.",
+        "The findings are exploratory and are not statistically representative.",
+        "The original gold labels were not modified."
+    ],
+    "primary_categories_by_error_type": {
+        "Annotation boundary ambiguity": {
+            "False Negative": 1,
+            "False Positive": 6
+        },
+        "Contextual ambiguity": {
+            "False Negative": 2,
+            "False Positive": 8
+        },
+        "Dominant emotional theme": {
+            "False Negative": 10,
+            "False Positive": 1
+        },
+        "Indirect expression": {
+            "False Negative": 2,
+            "False Positive": 0
+        },
+        "Lexical association": {
+            "False Negative": 0,
+            "False Positive": 3
+        },
+        "Other": {
+            "False Negative": 1,
+            "False Positive": 0
+        }
+    }
+}

@@ -1,0 +1,13 @@
+streamlit==1.69.0
+pandas==2.2.3
+numpy
+scikit-learn==1.6.1
+joblib
+torch
+transformers
+huggingface_hub
+scipy
+matplotlib
+seaborn
+google-genai
+requests
