@@ -1,8 +1,8 @@
 streamlit==1.69.0
-pandas==2.2.3
+pandas
 numpy
-scikit-learn==1.6.1
 matplotlib
 seaborn
 google-genai
 requests
+
