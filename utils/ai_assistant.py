@@ -6,6 +6,10 @@ from google.genai import types
 
 MODEL_NAME = "gemini-3.5-flash-lite"
 
+# Token-saving defaults
+MAX_OUTPUT_TOKENS = 400
+MAX_HISTORY_MESSAGES = 4
+
 
 def get_gemini_client():
     """Create a Gemini client using deployment secrets."""
@@ -41,19 +45,22 @@ def generate_ai_response(
     prompt,
     system_instruction,
     conversation_history=None,
-    max_output_tokens=700,
+    max_output_tokens=MAX_OUTPUT_TOKENS,
     temperature=0.3
 ):
-    """Generate a response using the Gemini API."""
+    """Generate a response using Gemini with limited token usage."""
 
     client = get_gemini_client()
 
+    # Keep only the latest four history messages
     history_text = ""
 
     if conversation_history:
+        recent_history = conversation_history[-MAX_HISTORY_MESSAGES:]
+
         history_text = "\n".join(
             f"{message['role']}: {message['content']}"
-            for message in conversation_history
+            for message in recent_history
         )
 
     contents = (
