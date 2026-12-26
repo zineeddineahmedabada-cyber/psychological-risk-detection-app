@@ -1,310 +1,235 @@
 
-import re
-import html
-import json
 import os
-import joblib
-import torch
-import numpy as np
-
-from pathlib import Path
-from functools import lru_cache
-from scipy.special import expit
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
-from huggingface_hub import hf_hub_download
+import requests
 
 
 # ============================================================
-# PORTABLE PROJECT PATH
+# UNIFIED REMOTE INFERENCE API
 # ============================================================
 
-def find_project_root():
-    """Find the project root in Colab or a deployed environment."""
+MODEL_NAMES = ["tfidf", "distilbert", "llama3"]
 
-    candidates = [
-        Path(__file__).resolve().parents[1],
-        Path(__file__).resolve().parents[2],
-    ]
-
-    for candidate in candidates:
-        if (candidate / "models").exists():
-            return candidate
-
-    raise FileNotFoundError(
-        "Project models directory could not be located."
-    )
-
-
-ROOT = find_project_root()
-
-LABELS = ["depression_label", "anxiety_label"]
+LABELS = [
+    "depression_label",
+    "anxiety_label"
+]
 
 
 # ============================================================
-# TEXT PREPROCESSING
+# API CONFIGURATION
 # ============================================================
 
-def clean_text(text):
-    text = html.unescape(str(text))
-    text = text.lower()
-    text = re.sub(r"https?://\S+|www\.\S+", " ", text)
-    text = re.sub(r"<[^>]+>", " ", text)
-    text = re.sub(r"\s+", " ", text)
-    return text.strip()
+def get_inference_api_config():
+    """
+    Retrieve the unified API URL and authentication token.
 
+    Configuration priority:
+    1. Environment variables
+    2. Streamlit Cloud secrets
+    """
 
-# ============================================================
-# TF-IDF + LOGISTIC REGRESSION
-# ============================================================
+    api_url = os.environ.get("INFERENCE_API_URL")
+    api_token = os.environ.get("LLAMA_SERVICE_TOKEN")
 
-@lru_cache(maxsize=1)
-def load_tfidf():
-    model_dir = ROOT / "models" / "baseline"
-
-    vectorizer = joblib.load(
-        model_dir / "tfidf_vectorizer.pkl"
-    )
-
-    classifier = joblib.load(
-        model_dir / "logistic_regression_model.pkl"
-    )
-
-    with open(model_dir / "thresholds.json", "r") as f:
-        thresholds = json.load(f)
-
-    return vectorizer, classifier, thresholds
-
-
-def predict_tfidf(text):
-    vectorizer, classifier, thresholds = load_tfidf()
-
-    processed_text = clean_text(text)
-    features = vectorizer.transform([processed_text])
-
-    probabilities = classifier.predict_proba(features)[0]
-
-    predictions = {}
-
-    for i, label in enumerate(LABELS):
-        probability = float(probabilities[i])
-        threshold = float(thresholds[label])
-
-        predictions[label] = {
-            "prediction": int(probability >= threshold),
-            "probability": probability,
-            "threshold": threshold
-        }
-
-    return predictions
-
-
-# ============================================================
-# DISTILBERT
-# ============================================================
-
-
-def get_huggingface_token():
-    """Retrieve the private Hugging Face read token securely."""
-
-    token = os.environ.get("HF_READ_TOKEN")
-
-    if token:
-        return token
-
-    # Streamlit Community Cloud secrets
     try:
         import streamlit as st
-        token = st.secrets.get("HF_READ_TOKEN")
-        if token:
-            return token
+
+        if not api_url:
+            api_url = st.secrets.get("INFERENCE_API_URL")
+
+        if not api_token:
+            api_token = st.secrets.get("LLAMA_SERVICE_TOKEN")
+
     except Exception:
         pass
 
-    # Google Colab secrets
-    try:
-        from google.colab import userdata
-        token = userdata.get("HF_READ_TOKEN")
-        if token:
-            return token
-    except Exception:
-        pass
-
-    raise RuntimeError(
-        "HF_READ_TOKEN is missing. Configure your private "
-        "Hugging Face read token in application secrets."
-    )
-
-
-@lru_cache(maxsize=1)
-def load_distilbert():
-
-    repo_id = "zinou1/psychological-risk-distilbert"
-    token = get_huggingface_token()
-
-    tokenizer = AutoTokenizer.from_pretrained(
-        repo_id,
-        token=token
-    )
-
-    model = AutoModelForSequenceClassification.from_pretrained(
-        repo_id,
-        token=token
-    )
-
-    model.to("cpu")
-    model.eval()
-
-    thresholds_path = hf_hub_download(
-        repo_id=repo_id,
-        filename="thresholds.json",
-        token=token
-    )
-
-    with open(thresholds_path, "r", encoding="utf-8") as file:
-        thresholds = json.load(file)
-
-    return tokenizer, model, thresholds
-
-
-def predict_distilbert(text):
-    tokenizer, model, thresholds = load_distilbert()
-
-    inputs = tokenizer(
-        str(text),
-        truncation=True,
-        max_length=384,
-        return_tensors="pt"
-    )
-
-    with torch.no_grad():
-        outputs = model(**inputs)
-        probabilities = torch.sigmoid(outputs.logits)[0].numpy()
-
-    predictions = {}
-
-    for i, label in enumerate(LABELS):
-        probability = float(probabilities[i])
-        threshold = float(thresholds[label])
-
-        predictions[label] = {
-            "prediction": int(probability >= threshold),
-            "probability": probability,
-            "threshold": threshold
-        }
-
-    return predictions
-
-
-# ============================================================
-# LLAMA 3 ZERO-SHOT CLASSIFICATION
-# ============================================================
-
-
-def get_llama_service_config():
-    """Read the remote LLaMA service configuration securely."""
-
-    import os
-
-    service_url = os.environ.get("LLAMA_SERVICE_URL")
-    service_token = os.environ.get("LLAMA_SERVICE_TOKEN")
-
-    if not service_url or not service_token:
-        try:
-            import streamlit as st
-            service_url = service_url or st.secrets.get("LLAMA_SERVICE_URL")
-            service_token = service_token or st.secrets.get("LLAMA_SERVICE_TOKEN")
-        except Exception:
-            pass
-
-    if not service_url or not service_token:
+    if not api_url or not api_token:
         raise RuntimeError(
-            "LLaMA service configuration is missing. "
-            "Configure LLAMA_SERVICE_URL and LLAMA_SERVICE_TOKEN."
+            "Inference API configuration is missing. "
+            "Please configure INFERENCE_API_URL and "
+            "LLAMA_SERVICE_TOKEN in Streamlit Secrets."
         )
 
-    return service_url.rstrip("/"), service_token
+    return api_url.rstrip("/"), api_token
 
 
-def parse_llama_response(raw_output):
-    try:
-        data = json.loads(raw_output)
-    except json.JSONDecodeError:
-        match = re.search(r"\{[^{}]*\}", raw_output)
+# ============================================================
+# RESPONSE VALIDATION
+# ============================================================
 
-        if not match:
-            return None
+def validate_model_predictions(model_name, predictions):
+    """
+    Validate the prediction structure returned by the API.
+    """
 
-        try:
-            data = json.loads(match.group())
-        except json.JSONDecodeError:
-            return None
-
-    if not isinstance(data, dict):
-        return None
-
-    if set(data.keys()) != set(LABELS):
-        return None
+    if not isinstance(predictions, dict):
+        raise RuntimeError(
+            f"Invalid response for model: {model_name}"
+        )
 
     for label in LABELS:
-        value = data[label]
 
-        if isinstance(value, bool) or not isinstance(value, int):
-            return None
+        if label not in predictions:
+            raise RuntimeError(
+                f"Missing {label} in {model_name} response."
+            )
 
-        if value not in (0, 1):
-            return None
+        result = predictions[label]
 
-    return data
+        if not isinstance(result, dict):
+            raise RuntimeError(
+                f"Invalid prediction structure for {model_name}."
+            )
+
+        prediction = result.get("prediction")
+
+        if isinstance(prediction, bool) or prediction not in (0, 1):
+            raise RuntimeError(
+                f"Invalid prediction value for {model_name}: {label}"
+            )
+
+        probability = result.get("probability")
+        threshold = result.get("threshold")
+
+        if model_name == "llama3":
+            if probability is not None or threshold is not None:
+                raise RuntimeError(
+                    "LLaMA 3 should not return probabilities "
+                    "or classification thresholds."
+                )
+
+        else:
+            if not isinstance(probability, (int, float)):
+                raise RuntimeError(
+                    f"Invalid probability for {model_name}: {label}"
+                )
+
+            if not 0 <= probability <= 1:
+                raise RuntimeError(
+                    f"Probability out of range for {model_name}: {label}"
+                )
+
+            if not isinstance(threshold, (int, float)):
+                raise RuntimeError(
+                    f"Invalid threshold for {model_name}: {label}"
+                )
+
+            if not 0 <= threshold <= 1:
+                raise RuntimeError(
+                    f"Threshold out of range for {model_name}: {label}"
+                )
 
 
+# ============================================================
+# UNIFIED PREDICTION FUNCTION
+# ============================================================
 
-def predict_llama(text):
-    """Request predictions from the authenticated remote LLaMA API."""
+def predict_all_models(text):
+    """
+    Send one text to the unified FastAPI endpoint.
 
-    import requests
+    TF-IDF, DistilBERT and LLaMA 3 are executed remotely
+    by the Google Colab inference server.
 
-    service_url, service_token = get_llama_service_config()
+    Returns:
+        Dictionary containing predictions from all three models.
+    """
+
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Please provide non-empty text.")
+
+    if len(text) > 10000:
+        raise ValueError(
+            "Text exceeds the maximum allowed length of 10,000 characters."
+        )
+
+    api_url, api_token = get_inference_api_config()
 
     headers = {
-        "Authorization": f"Bearer {service_token}",
+        "Authorization": f"Bearer {api_token}",
         "Content-Type": "application/json"
     }
 
     try:
         response = requests.post(
-            f"{service_url}/predict",
+            f"{api_url}/predict",
             headers=headers,
-            json={"text": str(text)},
+            json={"text": text},
             timeout=(15, 360)
         )
 
         response.raise_for_status()
-        result = response.json()
+
+        data = response.json()
 
     except requests.Timeout as exc:
         raise RuntimeError(
-            "LLaMA inference timed out. The Colab service may be busy."
+            "Inference request timed out. "
+            "The Colab server may be busy or unavailable."
+        ) from exc
+
+    except requests.ConnectionError as exc:
+        raise RuntimeError(
+            "Could not connect to the inference API. "
+            "Check that the Colab runtime and Cloudflare tunnel "
+            "are still active."
+        ) from exc
+
+    except requests.HTTPError as exc:
+        status_code = (
+            exc.response.status_code
+            if exc.response is not None
+            else "unknown"
+        )
+
+        if status_code == 401:
+            raise RuntimeError(
+                "Inference API authentication failed. "
+                "Check the configured API token."
+            ) from exc
+
+        raise RuntimeError(
+            f"Inference API returned HTTP {status_code}."
         ) from exc
 
     except requests.RequestException as exc:
         raise RuntimeError(
-            "Could not reach the remote LLaMA service. "
-            "Check that the Colab runtime and Cloudflare tunnel are active."
+            "An unexpected network error occurred "
+            "while contacting the inference API."
         ) from exc
 
-    if not isinstance(result, dict) or "predictions" not in result:
-        raise RuntimeError("The LLaMA service returned an invalid response.")
+    except ValueError as exc:
+        raise RuntimeError(
+            "The inference API returned an invalid JSON response."
+        ) from exc
 
-    predictions = result["predictions"]
+    # Validate the main API response
+    if not isinstance(data, dict):
+        raise RuntimeError("Invalid API response format.")
 
-    for label in ("depression_label", "anxiety_label"):
-        if label not in predictions:
-            raise RuntimeError(f"Missing prediction: {label}")
+    if data.get("status") != "success":
+        raise RuntimeError(
+            "The inference API did not report a successful prediction."
+        )
 
-        value = predictions[label].get("prediction")
+    all_predictions = data.get("predictions")
 
-        if value not in (0, 1):
-            raise RuntimeError(f"Invalid prediction value for {label}.")
+    if not isinstance(all_predictions, dict):
+        raise RuntimeError(
+            "The API response does not contain valid predictions."
+        )
 
-    return result
+    # Validate all three model responses
+    for model_name in MODEL_NAMES:
 
+        if model_name not in all_predictions:
+            raise RuntimeError(
+                f"Missing predictions from {model_name}."
+            )
+
+        validate_model_predictions(
+            model_name,
+            all_predictions[model_name]
+        )
+
+    return all_predictions
