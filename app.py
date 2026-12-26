@@ -155,36 +155,3 @@ mental health professionals.
 st.caption(
     "Academic Research Project | Multi-Label Text Classification | 2026"
 )
-# ==================================================
-# TEMPORARY DEPLOYMENT DIAGNOSTICS
-# ==================================================
-
-import sys
-import importlib
-import streamlit as st
-
-st.divider()
-st.subheader("Deployment Diagnostics")
-
-st.write("Python executable:", sys.executable)
-st.write("Python version:", sys.version)
-
-packages = [
-    "matplotlib",
-    "joblib",
-    "google.genai",
-    "torch",
-    "sklearn",
-    "transformers"
-]
-
-for package in packages:
-    try:
-        module = importlib.import_module(package)
-        version = getattr(module, "__version__", "Version unavailable")
-        st.success(f"{package}: IMPORT OK | {version}")
-    except Exception as error:
-        st.error(
-            f"{package}: IMPORT FAILED | "
-            f"{type(error).__name__}: {error}"
-        )
