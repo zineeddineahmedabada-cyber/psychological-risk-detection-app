@@ -1,4 +1,3 @@
-
 import streamlit as st
 import sys
 from pathlib import Path
@@ -13,6 +12,8 @@ from utils.model_inference import (
     predict_distilbert,
     predict_llama
 )
+
+from utils.ai_assistant import generate_ai_response
 
 
 # ============================================================
@@ -75,8 +76,25 @@ model_choice = st.selectbox(
 
 if model_choice == "LLaMA 3":
     st.warning(
-        "LLaMA 3 runs on CPU in the current environment. "
-        "Analysis may take several minutes."
+        "LLaMA 3 runs through a remote Colab CPU service. "
+        "It is available only while that service is running."
+    )
+
+
+# ============================================================
+# AUTOMATIC AI EXPLANATION OPTION
+# ============================================================
+
+generate_explanation = st.checkbox(
+    "Generate an automatic AI explanation after classification",
+    value=False
+)
+
+if generate_explanation:
+    st.warning(
+        "If enabled, your entered text and classification results "
+        "will be sent to Google Gemini to generate an explanation. "
+        "Do not submit sensitive personal information."
     )
 
 
@@ -120,7 +138,7 @@ if st.button("Analyze Text", type="primary", use_container_width=True):
                 [col1, col2], labels
             ):
 
-                result = results[label]
+                result = results["predictions"][label] if "predictions" in results else results[label]
                 prediction = result["prediction"]
 
                 with col:
@@ -147,10 +165,11 @@ if st.button("Analyze Text", type="primary", use_container_width=True):
                             "not a probability score."
                         )
 
-            if "_metadata" in results:
+            metadata = results.get("_metadata")
+            if metadata:
                 st.caption(
                     "LLaMA JSON retry used: "
-                    + str(results["_metadata"]["retry_used"])
+                    + str(metadata.get("retry_used", False))
                 )
 
             st.divider()
@@ -167,6 +186,75 @@ if st.button("Analyze Text", type="primary", use_container_width=True):
                 "A negative prediction does not establish the absence "
                 "of depression or anxiety. A positive prediction is "
                 "not a clinical diagnosis."
+            )
+
+            # ====================================================
+            # AUTOMATIC AI EXPLANATION
+            # ====================================================
+
+            if generate_explanation:
+
+                st.divider()
+                st.subheader("AI-Generated Explanation")
+
+                explanation_prompt = f"""
+Explain the following academic text-classification results.
+
+Selected model: {model_choice}
+
+Depression prediction:
+{results.get("predictions", results)["depression_label"]["prediction"]}
+
+Anxiety prediction:
+{results.get("predictions", results)["anxiety_label"]["prediction"]}
+
+Original text:
+{user_text}
+
+Explain cautiously which textual patterns may be relevant.
+Do not make a clinical diagnosis.
+Do not invent evidence that is absent from the text.
+Distinguish model predictions from established facts.
+Explain that the two labels are evaluated independently.
+"""
+
+                system_instruction = """
+You are an academic research assistant specializing in
+text classification and psychological risk detection.
+
+Your task is to explain model outputs in clear, cautious language.
+
+Important rules:
+- Never diagnose a person.
+- Never claim that a prediction confirms a mental disorder.
+- Refer to textual indicators and patterns, not actual mental states.
+- Do not invent evidence.
+- Explain model limitations and uncertainty.
+- Treat depression and anxiety as independent labels.
+"""
+
+                try:
+                    with st.spinner(
+                        "Generating an explanation with Gemini..."
+                    ):
+                        explanation = generate_ai_response(
+                            prompt=explanation_prompt,
+                            system_instruction=system_instruction,
+                            max_output_tokens=500,
+                            temperature=0.3
+                        )
+
+                    st.markdown(explanation)
+
+                except Exception as explanation_error:
+                    st.error(
+                        "Classification succeeded, but the AI explanation "
+                        f"could not be generated: {explanation_error}"
+                    )
+
+        except Exception as e:
+            st.error(
+                f"An error occurred during inference: {str(e)}"
             )
 
         except Exception as e:
